@@ -1,0 +1,73 @@
+plugins {
+    id 'java'
+    id 'io.gatling.gradle' version '3.15.0'
+}
+
+import io.gatling.gradle.GatlingRunTask
+
+group = 'com.karthee.performance'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    gatling "io.gatling.highcharts:gatling-charts-highcharts:3.15.0"
+}
+
+sourceSets {
+    test {
+        java.srcDirs = []
+        resources.srcDirs = []
+    }
+
+    gatling {
+        java.srcDirs = ['src/test/java']
+        resources.srcDirs = ['src/test/resources']
+    }
+}
+
+gatling {
+    gatlingVersion = '3.15.0'
+    includeTestOutput = false
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+def configuredProperty = { String name, String defaultValue ->
+    System.getProperty(name) ?: defaultValue
+}
+
+def registerProfileTask = { String taskName, String simulationClass, String loadProfile, String users, String durationSeconds ->
+    tasks.register(taskName, GatlingRunTask) {
+        group = 'verification'
+        description = "Run the ${taskName} Gatling profile"
+        dependsOn tasks.named('gatlingClasses')
+        simulationClassName = simulationClass
+        nonInteractive = true
+        gatlingRuntimeClasspath = sourceSets.gatling.runtimeClasspath
+        gatlingReportDir = layout.buildDirectory.dir('reports/gatling').get().asFile
+        systemProperties = [
+            env            : configuredProperty('env', 'dev'),
+            baseUrl        : System.getProperty('baseUrl'),
+            loadProfile    : configuredProperty('loadProfile', loadProfile),
+            users          : configuredProperty('users', users),
+            durationSeconds: configuredProperty('durationSeconds', durationSeconds)
+        ].findAll { it.value != null }
+    }
+}
+
+registerProfileTask('smokeTest', 'com.karthee.performance.simulations.SmallRequestSimulation', 'fixed', '5', '10')
+registerProfileTask('rampTest', 'com.karthee.performance.simulations.JsonPlaceholderSimulation', 'ramp-up', '20', '60')
+registerProfileTask('spikeTest', 'com.karthee.performance.simulations.JsonPlaceholderSimulation', 'spike', '30', '45')
+registerProfileTask('peakTest', 'com.karthee.performance.simulations.JsonPlaceholderSimulation', 'peak', '25', '60')
