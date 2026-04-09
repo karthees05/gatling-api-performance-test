@@ -9,11 +9,14 @@ This project is a Gradle-based Gatling framework for API performance testing. It
 - Configurable virtual users with `users`
 - Configurable duration with `durationSeconds`
 - Reusable configuration and injection-profile helpers
+- Reusable user journeys for common API methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
+- Scenario structure based on user journeys instead of isolated single requests
 
 ## Project Structure
 
 - `src/test/java/com/karthee/performance/config`: environment and runtime parameter handling
 - `src/test/java/com/karthee/performance/core`: load-profile generation
+- `src/test/java/com/karthee/performance/journeys`: reusable API user journeys
 - `src/test/java/com/karthee/performance/simulations`: Gatling simulations
 - `src/test/resources/environments.properties`: environment-specific base URLs
 
@@ -108,6 +111,49 @@ Direct Gatling execution without the named wrappers:
 - `ramp-up`: ramps from 1 user to the requested number of concurrent users during the whole test
 - `spike`: stays quiet first, then surges quickly to the requested number of users and holds
 - `peak`: ramps up, sustains the peak, then ramps back down
+
+## Reusing This Framework For Your APIs
+
+You can use this framework for your own APIs, but not by magic for every endpoint without configuration. Any real API still needs:
+
+- Base URL and environment details
+- Endpoint paths
+- Request payloads
+- Authentication headers or tokens
+- Response validations
+- Business user journeys
+
+This framework now gives you the reusable structure for the common request types:
+
+- `GET`
+- `POST`
+- `PUT`
+- `PATCH`
+- `DELETE`
+
+The current sample journey in [ApiJourneys.java](/Users/karthee/IdeaProjects/gatling-api-performance-test/src/test/java/com/karthee/performance/journeys/ApiJourneys.java) shows a realistic user flow:
+
+1. Read list data
+2. Open one record
+3. Read related child data
+4. Create a new resource
+5. Update the resource
+6. Patch the resource
+7. Delete the resource
+
+To adapt this framework for your API:
+
+1. Replace the sample endpoints in `ApiJourneys`
+2. Add auth headers or token handling in `HttpProtocolFactory`
+3. Add your request bodies and business checks
+4. Create separate journeys for each business flow such as login, search, checkout, booking, or order tracking
+
+Example journey ideas:
+
+- Login -> fetch profile -> update preferences -> logout
+- Search products -> view product -> add to cart -> checkout
+- Create order -> get order -> amend order -> cancel order
+- Upload document -> verify status -> download processed result
 
 ## Reports And Graphs
 
