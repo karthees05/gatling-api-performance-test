@@ -1,0 +1,97 @@
+name: Gatling Performance Tests
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      testProfile:
+        description: Gradle Gatling task to run
+        required: true
+        default: smokeTest
+        type: choice
+        options:
+          - smokeTest
+          - rampTest
+          - spikeTest
+          - peakTest
+      environment:
+        description: Environment key from src/test/resources/environments.properties
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - qa
+          - prod
+      baseUrl:
+        description: Optional base URL override
+        required: false
+        type: string
+      users:
+        description: Optional virtual user override
+        required: false
+        type: string
+      durationSeconds:
+        description: Optional duration override in seconds
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  gatling:
+    name: Run Gatling
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Gatling tests
+        env:
+          TEST_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.testProfile || 'smokeTest' }}
+          TEST_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+          BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.baseUrl || '' }}
+          USERS: ${{ github.event_name == 'workflow_dispatch' && inputs.users || '' }}
+          DURATION_SECONDS: ${{ github.event_name == 'workflow_dispatch' && inputs.durationSeconds || '' }}
+        run: |
+          args=("$TEST_PROFILE" "--no-daemon" "-Denv=$TEST_ENV")
+
+          if [ -n "$BASE_URL" ]; then
+            args+=("-DbaseUrl=$BASE_URL")
+          fi
+
+          if [ -n "$USERS" ]; then
+            args+=("-Dusers=$USERS")
+          fi
+
+          if [ -n "$DURATION_SECONDS" ]; then
+            args+=("-DdurationSeconds=$DURATION_SECONDS")
+          fi
+
+          ./gradlew "${args[@]}"
+
+      - name: Upload Gatling report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatling-report
+          path: build/reports/gatling
+          if-no-files-found: ignore
+          retention-days: 14
